@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
@@ -18,6 +21,11 @@ import productRoutes from './routes/productRoutes.js';
 import storefrontRoutes from './routes/storefrontRoutes.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const FRONTEND_DIST_DIR = path.resolve(__dirname, '../frontend/dist');
+const FRONTEND_INDEX_FILE = path.join(FRONTEND_DIST_DIR, 'index.html');
+
 export function createApp() {
   const app = express();
   app.set('trust proxy', 1);
@@ -28,7 +36,49 @@ export function createApp() {
 
   app.use(
     helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: [
+            "'self'",
+            "'unsafe-inline'",
+            'https://accounts.google.com',
+            'https://apis.google.com',
+            'https://*.gstatic.com',
+          ],
+          styleSrc: [
+            "'self'",
+            "'unsafe-inline'",
+            'https://fonts.googleapis.com',
+            'https://accounts.google.com',
+          ],
+          fontSrc: ["'self'", 'data:', 'https://fonts.gstatic.com'],
+          imgSrc: [
+            "'self'",
+            'data:',
+            'blob:',
+            'https://images.unsplash.com',
+            'https://firebasestorage.googleapis.com',
+            'https://*.googleusercontent.com',
+            'https:',
+          ],
+          connectSrc: [
+            "'self'",
+            'https://*.googleapis.com',
+            'https://*.firebaseio.com',
+            'https://*.firebaseapp.com',
+            'https://identitytoolkit.googleapis.com',
+            'https://securetoken.googleapis.com',
+            'https://accounts.google.com',
+            'https://*.onrender.com',
+          ],
+          frameSrc: ["'self'", 'https://accounts.google.com', 'https://*.firebaseapp.com'],
+          objectSrc: ["'none'"],
+        },
+      },
+      crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
       crossOriginResourcePolicy: { policy: 'cross-origin' },
+      crossOriginEmbedderPolicy: false,
     })
   );
 
@@ -51,22 +101,6 @@ export function createApp() {
   app.use(express.json({ limit: '2mb' }));
   app.use(express.urlencoded({ extended: true }));
   app.use(cookieParser());
-
-  app.get('/', (_req, res) => {
-    res.json({
-      success: true,
-      service: 'NovaCart MERN API',
-      status: 'running',
-      endpoints: {
-        health: '/api/health',
-        products: '/api/products',
-        storefront: '/api/storefront',
-        auth: '/api/auth',
-        orders: '/api/orders',
-        dashboard: '/api/dashboard',
-      },
-    });
-  });
 
   app.get('/api/health', async (_req, res) => {
     const stateLabels = ['disconnected', 'connected', 'connecting', 'disconnecting'];
@@ -106,7 +140,34 @@ export function createApp() {
   app.use('/api/dashboard', dashboardRoutes);
   app.use('/api/storefront', storefrontRoutes);
 
-  app.use(notFound);
+  // Return JSON 404 for unknown /api/* endpoints
+  app.use('/api', notFound);
+
+  // Serve built React/Vite frontend when frontend/dist exists (single-URL Render deployment)
+  if (fs.existsSync(FRONTEND_INDEX_FILE)) {
+    app.use(express.static(FRONTEND_DIST_DIR));
+    app.get('*', (_req, res) => {
+      res.sendFile(FRONTEND_INDEX_FILE);
+    });
+  } else {
+    app.get('/', (_req, res) => {
+      res.json({
+        success: true,
+        service: 'NovaCart MERN API',
+        status: 'running',
+        endpoints: {
+          health: '/api/health',
+          products: '/api/products',
+          storefront: '/api/storefront',
+          auth: '/api/auth',
+          orders: '/api/orders',
+          dashboard: '/api/dashboard',
+        },
+      });
+    });
+    app.use(notFound);
+  }
+
   app.use(errorHandler);
 
   return app;

@@ -52,6 +52,22 @@ export function createApp() {
   app.use(express.urlencoded({ extended: true }));
   app.use(cookieParser());
 
+  app.get('/', (_req, res) => {
+    res.json({
+      success: true,
+      service: 'NovaCart MERN API',
+      status: 'running',
+      endpoints: {
+        health: '/api/health',
+        products: '/api/products',
+        storefront: '/api/storefront',
+        auth: '/api/auth',
+        orders: '/api/orders',
+        dashboard: '/api/dashboard',
+      },
+    });
+  });
+
   app.get('/api/health', async (_req, res) => {
     const stateLabels = ['disconnected', 'connected', 'connecting', 'disconnecting'];
     const readyState = mongoose.connection.readyState;

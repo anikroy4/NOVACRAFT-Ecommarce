@@ -1,4 +1,10 @@
-const API_BASE = import.meta.env.VITE_API_URL || '/api';
+function normalizeApiBase(raw) {
+  const trimmed = (raw || '/api').trim().replace(/\/+$/, '');
+  if (!trimmed) return '/api';
+  return trimmed.endsWith('/api') ? trimmed : `${trimmed}/api`;
+}
+
+const API_BASE = normalizeApiBase(import.meta.env.VITE_API_URL);
 
 let inMemoryAccessToken = localStorage.getItem('novacart_access_token') || null;
 let refreshPromise = null;

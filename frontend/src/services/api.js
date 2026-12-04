@@ -1,10 +1,22 @@
-function normalizeApiBase(raw) {
-  const trimmed = (raw || '/api').trim().replace(/\/+$/, '');
-  if (!trimmed) return '/api';
-  return trimmed.endsWith('/api') ? trimmed : `${trimmed}/api`;
+const DEFAULT_RENDER_API = 'https://novacraft-ecommarce.onrender.com/api';
+
+function resolveApiBase() {
+  const raw = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+  if (raw) {
+    return raw.endsWith('/api') ? raw : `${raw}/api`;
+  }
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname;
+    const isLocal = host === 'localhost' || host === '127.0.0.1';
+    const isRender = host.endsWith('.onrender.com');
+    if (isLocal || isRender) {
+      return '/api';
+    }
+  }
+  return DEFAULT_RENDER_API;
 }
 
-const API_BASE = normalizeApiBase(import.meta.env.VITE_API_URL);
+const API_BASE = resolveApiBase();
 
 let inMemoryAccessToken = localStorage.getItem('novacart_access_token') || null;
 let refreshPromise = null;
@@ -58,12 +70,27 @@ export async function apiRequest(path, options = {}, retry = true) {
     requestHeaders.Authorization = `Bearer ${inMemoryAccessToken}`;
   }
 
-  const res = await fetch(`${API_BASE}${path}`, {
-    method,
-    credentials: 'include',
-    headers: requestHeaders,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+  let res;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      method,
+      credentials: 'include',
+      headers: requestHeaders,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  } catch (err) {
+    // Retry once on transient network hiccup (e.g. Render free-tier cold wake-up)
+    if (retry && method === 'GET') {
+      await new Promise((r) => setTimeout(r, 1500));
+      return apiRequest(path, options, false);
+    }
+    throw err;
+  }
+
+  if ([502, 503, 504].includes(res.status) && retry && method === 'GET') {
+    await new Promise((r) => setTimeout(r, 1500));
+    return apiRequest(path, options, false);
+  }
 
   if (res.status === 401 && retry && !path.startsWith('/auth/login') && !path.startsWith('/auth/refresh')) {
     const newToken = await attemptRefresh();

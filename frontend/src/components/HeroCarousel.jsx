@@ -2,7 +2,7 @@ import { ArrowRight, ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 
-export default function HeroCarousel({ slides = [], totalProducts = 0 }) {
+export default function HeroCarousel({ slides = [] }) {
   const trackRef = useRef(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -186,7 +186,7 @@ export default function HeroCarousel({ slides = [], totalProducts = 0 }) {
                       <ArrowRight size={16} />
                     </Link>
                     <Link to="/products" className="btn btn-secondary">
-                      {totalProducts > 0 ? `Explore All ${totalProducts} Items` : 'Explore Collection'}
+                      Explore Now
                     </Link>
                   </div>
                 </div>

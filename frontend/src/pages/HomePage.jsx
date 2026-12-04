@@ -65,7 +65,6 @@ export default function HomePage() {
   const poty = storefront?.productOfTheYear || null;
 
   const totalArchiveCount = allProductsPagination?.total || allProducts.length;
-  const remainingCount = Math.max(0, totalArchiveCount - allProducts.length);
   const hasMoreArchive =
     allProductsPagination && allProductsPagination.page < allProductsPagination.pages;
 
@@ -93,7 +92,7 @@ export default function HomePage() {
   return (
     <>
       {/* 1. Dynamic Minimal Hero Banner Slider */}
-      <HeroCarousel slides={slides} totalProducts={totalCatalogCount} />
+      <HeroCarousel slides={slides} />
 
       {/* 2. Dynamic 3-Column Warranty / Shipping / Return Strip */}
       {perks.length > 0 && (
@@ -306,9 +305,7 @@ export default function HomePage() {
                 onClick={handleLoadMore}
               >
                 <span>
-                  {appending
-                    ? 'Loading More Products...'
-                    : `Load More Products (${remainingCount} remaining)`}
+                  {appending ? 'Loading...' : 'Load More'}
                 </span>
                 <ArrowRight size={15} />
               </button>
